@@ -152,19 +152,19 @@ window.Sound = (() => {
     const f = VOWELS[SAME[letter] || letter];
     if (!f) return;
     const t = ctx.currentTime + 0.01;
-    const dur = 0.105;
-    const f0 = (era === 'nineties' ? 112 : 130) * pitch * (0.96 + Math.random() * 0.08);
+    const dur = 0.07;
+    const f0 = (era === 'nineties' ? 172 : 215) * pitch * (0.86 + Math.random() * 0.28);
     const src = ctx.createOscillator();
     src.type = 'sawtooth';
     src.frequency.setValueAtTime(f0 * 0.94, t);
-    src.frequency.linearRampToValueAtTime(f0 * 1.05, t + 0.05);
+    src.frequency.linearRampToValueAtTime(f0 * 1.12, t + 0.035);
     src.frequency.linearRampToValueAtTime(f0 * 0.95, t + dur);
     const env = shut();
     env.gain.setValueAtTime(0.0001, t);
-    env.gain.linearRampToValueAtTime(0.14, t + 0.012); // губы сомкнуты
-    env.gain.setValueAtTime(0.14, t + 0.024);
-    env.gain.linearRampToValueAtTime(1, t + 0.036); // раскрылись
-    env.gain.setValueAtTime(1, t + dur - 0.045);
+    env.gain.linearRampToValueAtTime(0.14, t + 0.006); // губы сомкнуты
+    env.gain.setValueAtTime(0.14, t + 0.013);
+    env.gain.linearRampToValueAtTime(1, t + 0.02); // раскрылись
+    env.gain.setValueAtTime(1, t + dur - 0.022);
     env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     const start = [230, hard ? 1750 : 780, hard ? 2700 : 2150];
     [1.5, 1, 0.45].forEach((level, i) => {
@@ -172,8 +172,8 @@ window.Sound = (() => {
       const g = ctx.createGain();
       band.type = 'bandpass';
       band.Q.value = [5, 9, 11][i];
-      band.frequency.setValueAtTime(start[i], t + 0.022);
-      band.frequency.exponentialRampToValueAtTime(f[i], t + 0.066);
+      band.frequency.setValueAtTime(start[i], t + 0.012);
+      band.frequency.exponentialRampToValueAtTime(f[i] * 1.18, t + 0.036);
       g.gain.value = level;
       src.connect(band).connect(g).connect(env);
     });
@@ -219,6 +219,36 @@ window.Sound = (() => {
     s.stop(t + dur + 0.02);
   }
 
+  function kick(out, t) {
+    const o = ctx.createOscillator();
+    const g = shut();
+    o.frequency.setValueAtTime(140, t);
+    o.frequency.exponentialRampToValueAtTime(46, t + 0.09);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.34, t + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.19);
+    o.connect(g).connect(out);
+    o.start(t);
+    o.stop(t + 0.21);
+  }
+  /* Свист с вибрато */
+  function whistle(out, m, t, dur) {
+    const o = ctx.createOscillator();
+    const lfo = ctx.createOscillator();
+    const depth = ctx.createGain();
+    const g = shut();
+    o.frequency.setValueAtTime(hz(m) * 0.97, t);
+    o.frequency.exponentialRampToValueAtTime(hz(m), t + 0.05);
+    lfo.frequency.value = 5.8;
+    depth.gain.value = hz(m) * 0.012;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.06, t + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    lfo.connect(depth).connect(o.frequency);
+    o.connect(g).connect(out);
+    [o, lfo].forEach((x) => { x.start(t); x.stop(t + dur + 0.03); });
+  }
+
   const TRACKS = {
     /* Двор и табло: музыкальная шкатулка, бубенцы, мягкий бас */
     yard: {
@@ -241,44 +271,48 @@ window.Sound = (() => {
         if (s % 2 === 0) hiss(out, t, 0.07, s % 4 ? 0.028 : 0.016, 7000);
       },
     },
-    /* Вопрос про СССР: негромкий вальс, баян */
+    /* Вопрос про СССР: баян, балалайка, туба и малый барабан, а на втором круге - свист, как в старом кино */
     ussr: {
-      vol: 0.85, step: 60 / 112 / 2, perBar: 6,
-      chords: [[45, 57, 60, 64], [40, 57, 60, 64], [38, 57, 62, 65], [45, 57, 62, 65], [40, 56, 59, 62], [47, 56, 59, 64], [45, 57, 60, 64], [40, 57, 60, 64],
-        [41, 57, 60, 65], [43, 55, 59, 65], [48, 55, 60, 64], [45, 57, 60, 64], [38, 57, 62, 65], [40, 56, 59, 62], [45, 57, 60, 64], [40, 56, 59, 62]],
-      tune: [[76, 0, 0, 0, 72, 0], [69, 0, 0, 0, 0, 0], [77, 0, 0, 0, 74, 0], [69, 0, 0, 0, 0, 0], [74, 0, 71, 0, 68, 0], [71, 0, 0, 0, 74, 0], [72, 0, 0, 71, 69, 0], [0, 0, 0, 0, 0, 0],
-        [72, 0, 0, 0, 77, 0], [77, 0, 74, 0, 71, 0], [76, 0, 0, 0, 72, 0], [69, 0, 0, 0, 0, 0], [74, 0, 77, 0, 76, 0], [74, 0, 71, 0, 68, 0], [69, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]],
+      vol: 1.6, step: 60 / 126 / 2, perBar: 8,
+      chords: [[45, 57, 60, 64], [38, 57, 62, 65], [40, 56, 59, 62], [45, 57, 60, 64], [45, 57, 60, 64], [38, 57, 62, 65], [40, 56, 59, 62], [45, 57, 60, 64],
+        [41, 57, 60, 65], [48, 55, 60, 64], [43, 55, 59, 65], [48, 55, 60, 64], [38, 57, 62, 65], [45, 57, 60, 64], [40, 56, 59, 62], [45, 57, 60, 64]],
+      tune: [[69, 71, 72, 0, 76, 0, 72, 0], [77, 0, 76, 74, 0, 0, 69, 0], [71, 0, 74, 0, 80, 0, 77, 0], [76, 0, 0, 0, 0, 0, 64, 0],
+        [69, 71, 72, 0, 76, 0, 81, 0], [81, 0, 79, 77, 0, 0, 74, 0], [76, 77, 76, 0, 74, 0, 71, 0], [69, 0, 0, 0, 0, 0, 0, 0],
+        [72, 0, 77, 0, 81, 0, 79, 77], [79, 0, 76, 0, 72, 0, 0, 0], [74, 0, 79, 0, 83, 0, 81, 79], [76, 0, 0, 0, 72, 0, 76, 0],
+        [77, 0, 77, 76, 74, 0, 69, 0], [76, 0, 76, 74, 72, 0, 69, 0], [71, 72, 74, 0, 80, 0, 76, 0], [69, 0, 0, 0, 0, 0, 0, 0]],
       play(out, t, s, chord, m, pass) {
+        const len = m >= 76 && s === 0 ? 0.6 : 0.42;
         if (m && pass % 2 === 0) {
-          note(out, m, t, 0.95, { type: 'sawtooth', vol: 0.05, attack: 0.05, cut: 1500 });
-          note(out, m + 0.09, t, 0.95, { type: 'square', vol: 0.028, attack: 0.05, cut: 1300 });
+          // Три голоса баяна чуть расстроены между собой - отсюда его дрожащий звук
+          [[0, 'sawtooth', 0.042], [0.13, 'square', 0.022], [-12, 'sawtooth', 0.022]].forEach(([d, type, vol]) => note(out, m + d, t, len, { type, vol, attack: 0.03, cut: 1900 }));
+        } else if (m) whistle(out, m + 12, t, len + 0.12);
+        // Балалайка: частый перебор в конце каждого второго такта
+        if (s >= 4) for (let k = 0; k < 2; k++) note(out, chord[1 + ((s + k) % 3)] + 12, t + (k * 60) / 126 / 4, 0.11, { type: 'triangle', vol: 0.05, attack: 0.003 });
+        if (s === 0) note(out, chord[0], t, 0.32, { vol: 0.2 });
+        if (s === 4) note(out, chord[0] + (chord[0] > 43 ? -5 : 7), t, 0.3, { vol: 0.17 });
+        if (s % 4 === 2) {
+          chord.slice(1).forEach((c) => note(out, c, t, 0.13, { type: 'sawtooth', vol: 0.028, attack: 0.01, cut: 1400 }));
+          hiss(out, t, 0.08, 0.04, 2500);
         }
-        if (s === 0) note(out, chord[0], t, 0.6, { vol: 0.22 });
-        if (s === 2 || s === 4) chord.slice(1).forEach((c) => note(out, c, t, 0.22, { type: 'sawtooth', vol: 0.026, attack: 0.015, cut: 1000 }));
+        if (s === 7) hiss(out, t, 0.04, 0.02, 3500);
       },
     },
-    /* Вопрос про 90-е: дискотека за стеной */
+    /* Вопрос про 90-е: евродэнс - прямая бочка, бас в слабую долю, рояльные аккорды и синтезатор */
     nineties: {
-      vol: 0.75, step: 60 / 122 / 4, perBar: 16,
-      chords: [[33, 57, 60, 64], [29, 57, 60, 65], [36, 55, 60, 64], [31, 55, 59, 62]],
-      tune: [[76, 0, 0, 0, 76, 0, 74, 0, 0, 0, 72, 0, 0, 0, 0, 0], [72, 0, 0, 0, 72, 0, 74, 0, 0, 0, 69, 0, 0, 0, 0, 0], [72, 0, 0, 0, 76, 0, 0, 0, 79, 0, 0, 0, 76, 0, 0, 0], [74, 0, 0, 0, 0, 0, 71, 0, 0, 0, 74, 0, 0, 0, 0, 0]],
+      vol: 0.66, step: 60 / 138 / 4, perBar: 16,
+      chords: [[33, 57, 60, 64], [29, 57, 60, 65], [36, 55, 60, 64], [31, 55, 59, 62], [33, 57, 60, 64], [29, 57, 60, 65], [36, 55, 60, 64], [31, 55, 59, 62]],
+      tune: [[81, 0, 0, 79, 0, 0, 76, 0, 79, 0, 0, 76, 0, 0, 74, 0], [77, 0, 0, 76, 0, 0, 72, 0, 74, 0, 0, 72, 0, 0, 69, 0],
+        [76, 0, 0, 79, 0, 0, 84, 0, 83, 0, 0, 79, 0, 0, 76, 0], [79, 0, 0, 77, 0, 0, 74, 0, 76, 0, 0, 74, 0, 0, 71, 0],
+        [81, 0, 81, 0, 84, 0, 81, 0, 79, 0, 76, 0, 79, 0, 0, 0], [77, 0, 77, 0, 81, 0, 77, 0, 76, 0, 72, 0, 74, 0, 0, 0],
+        [76, 0, 76, 0, 79, 0, 84, 0, 83, 0, 79, 0, 76, 0, 0, 0], [79, 0, 79, 0, 83, 0, 86, 0, 83, 0, 79, 0, 74, 0, 0, 0]],
       play(out, t, s, chord, m, pass) {
-        const phase = pass % 8; // арпеджио, потом входит мелодия, потом снова тише
-        if (s % 2 === 0) note(out, chord[1 + [0, 1, 2, 1, 0, 2, 1, 2][s / 2]] + 12, t, 0.16, { type: 'square', vol: 0.035, cut: 1700 });
-        if (m && phase > 3) note(out, m, t, 0.4, { type: 'sawtooth', vol: 0.06, attack: 0.01, cut: 2200 });
-        if (s % 4 === 2) note(out, chord[0] + 12, t, 0.17, { type: 'sawtooth', vol: 0.12, cut: 500 });
-        if (s % 4 === 0) {
-          const o = ctx.createOscillator();
-          const g = shut();
-          o.frequency.setValueAtTime(120, t);
-          o.frequency.exponentialRampToValueAtTime(45, t + 0.1);
-          g.gain.setValueAtTime(0.26, t);
-          g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
-          o.connect(g).connect(out);
-          o.start(t);
-          o.stop(t + 0.2);
-        }
-        if (s % 4 === 2) hiss(out, t, 0.05, 0.03, 8000);
+        const lead = pass % 3 !== 2; // каждый третий круг мелодия отдыхает, остаются рояль и ритм
+        if (s % 4 === 0) kick(out, t);
+        if (s % 4 === 2) { hiss(out, t, 0.09, 0.05, 7000); note(out, chord[0] + 12, t, 0.13, { type: 'sawtooth', vol: 0.15, cut: 700 }); }
+        if (s % 4 === 3) note(out, chord[0] + 12, t, 0.09, { type: 'sawtooth', vol: 0.1, cut: 600 });
+        if (s === 4 || s === 12) hiss(out, t, 0.13, 0.09, 1600);
+        if ([0, 3, 6, 10, 13].includes(s)) chord.slice(1).forEach((c) => note(out, c + 12, t, 0.2, { type: 'triangle', vol: lead ? 0.04 : 0.065, attack: 0.003 }));
+        if (m && lead) [0, 0.12].forEach((d) => note(out, m + d, t, 0.24, { type: 'sawtooth', vol: 0.045, attack: 0.006, cut: 3200 }));
       },
     },
   };

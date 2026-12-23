@@ -296,6 +296,7 @@
     Host.say(Host.line(q.level === 2 ? 'hard' : 'think', { era: q.topic.id }), { mood: 'think', hold: 7 });
     if (!FX.calm) gsap.from('#q-text', { y: 26, opacity: 0, duration: 0.5, ease: 'power3.out' });
     $('q-text').focus({ preventScroll: true });
+    startTimer();
   }
 
   function hint() {
@@ -416,10 +417,15 @@
   }
   function toggleTimer() {
     if (!q || q.phase !== 'question' || !state.timer) return;
+    Sound.pick();
     if (q.ticking) { stopTimer(); renderTimer(); return; }
+    startTimer();
+  }
+  function startTimer() {
+    if (!state.timer) return;
+    clearInterval(tickId);
     if (q.left === 0) q.left = state.timer;
     q.ticking = true;
-    Sound.pick();
     renderTimer();
     tickId = setInterval(() => {
       q.left -= 1;

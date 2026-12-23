@@ -76,8 +76,7 @@ button:disabled { cursor: default; }
 /* Отдельный слой: движения ведущего не задевают остальной экран */
 #host-art { display: block; width: 100%; padding: 0; will-change: transform; pointer-events: auto; border-radius: 3rem; }
 .hat-text { font: 400 30px Russo, sans-serif; }
-.breath { display: block; transform-origin: 50% 97%; animation: breath 3.8s infinite ease-in-out; }
-@keyframes breath { 50% { transform: scale(.994, 1.012); } }
+.breath { display: block; }
 #host-art svg { display: block; width: 100%; overflow: visible; }
 .coat { fill: var(--coat); transition: fill .4s; }
 [data-era='ussr'] .only-90, [data-era='nineties'] .only-ussr { display: none; }
