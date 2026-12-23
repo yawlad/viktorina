@@ -16,6 +16,10 @@ window.FX = (() => {
   let sparks = [];
   let fireworksTimer = null;
   let snowOn = true;
+  let lightsOn = true;
+  let drawLights = null;
+  let running = false;
+  let frontDirty = false;
 
   const rnd = (a, b) => a + Math.random() * (b - a);
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -38,6 +42,7 @@ window.FX = (() => {
   function drawSnow(dt, t) {
     bx.clearRect(0, 0, W, H);
     if (!snowOn) return;
+    if (drawLights && lightsOn) drawLights(bx, t, W, H);
     bx.fillStyle = '#fff';
     for (const f of flakes) {
       f.y += f.s * dt;
@@ -52,7 +57,11 @@ window.FX = (() => {
   }
 
   function drawFront(dt) {
+    const busy = bits.length + rockets.length + sparks.length > 0;
+    if (!busy && !frontDirty) return;
     fx.clearRect(0, 0, W, H);
+    frontDirty = busy;
+    front.style.visibility = busy ? 'visible' : 'hidden';
     bits = bits.filter((b) => b.life > 0 && b.y < H + 40);
     for (const b of bits) {
       b.vy += 620 * U * dt;
@@ -127,6 +136,7 @@ window.FX = (() => {
       const v = rnd(350, 1250) * U;
       bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, w: rnd(7, 15) * U, h: rnd(4, 9) * U, rot: rnd(0, TAU), vr: rnd(-7, 7), life: rnd(2, 4), c: pick(PARTY) });
     }
+    wake();
   }
 
   function fireworks(on) {
@@ -136,6 +146,7 @@ window.FX = (() => {
     const launch = () => {
       if (document.hidden) return;
       rockets.push({ x: rnd(W * 0.12, W * 0.88), y: H * 0.8, v: rnd(620, 820) * U * 1.5, top: rnd(H * 0.1, H * 0.36) });
+      wake();
     };
     launch();
     fireworksTimer = setInterval(launch, calm ? 2600 : 850);
@@ -165,17 +176,30 @@ window.FX = (() => {
     });
   }
 
-  let last = performance.now();
+  /* Цикл спит, когда рисовать нечего */
+  let last = 0;
+  function wake() {
+    if (running) return;
+    running = true;
+    last = performance.now();
+    requestAnimationFrame(loop);
+  }
   function loop(now) {
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const dt = Math.min(0.05, Math.max(0, now - last) / 1000);
     last = now;
     drawSnow(dt, now / 1000);
     drawFront(dt);
-    requestAnimationFrame(loop);
+    if (snowOn || frontDirty || bits.length || rockets.length) requestAnimationFrame(loop);
+    else running = false;
   }
   addEventListener('resize', resize);
   resize();
-  requestAnimationFrame(loop);
+  wake();
 
-  return { calm, confetti, fireworks, staticNoise, snow(v) { snowOn = v; } };
+  return {
+    calm, confetti, fireworks, staticNoise,
+    lights(fn) { drawLights = fn; },
+    /* Что видно на экране: снег и огни двора */
+    scene({ snow, yard }) { snowOn = snow; lightsOn = yard; back.style.visibility = snow ? 'visible' : 'hidden'; wake(); },
+  };
 })();

@@ -3,9 +3,16 @@ window.Scene = (() => {
   // Свой генератор случайных чисел: двор одинаковый при каждом запуске
   let seed = 7;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const { calm } = window.FX;
+  const DIM = calm ? 1 : 0.35; // лампочка в SVG приглушена, яркость поверх добавляет canvas
+  const lights = []; // лампочки двора: { x, y, r, c, d, a, glint }
+  const blinks = []; // окна, где гасят свет: { x, y, w, h, wall, d }
   const BULBS = ['#ff5a4f', '#ffd34d', '#46d3a8', '#58b4ff', '#ff86c3'];
 
-  function house(x, y, cols, rows, cw, ch, wall, seam) {
+  // Огни за ёлкой и сугробом не оживляем: canvas лежит поверх двора
+  const hiddenSpot = (x, y) => y > 780 || (x > 1650 && y > 500);
+
+  function house(x, y, cols, rows, cw, ch, wall, seam, alpha = 1) {
     const w = cols * cw;
     const h = rows * ch;
     let s = `<g transform="translate(${x} ${y})"><rect width="${w}" height="${h + 80}" fill="${wall}"/>`;
@@ -19,14 +26,22 @@ window.Scene = (() => {
         const ww = cw * 0.6;
         const wh = ch * 0.52;
         const fill = lit > 0.42 ? ['#ffd27a', '#ffc15e', '#ffe3a6', '#f7a95c'][Math.floor(rnd() * 4)] : '#182544';
-        const blink = lit > 0.42 && rnd() > 0.82 ? ` class="win-blink" style="animation-delay:-${(rnd() * 14).toFixed(1)}s"` : '';
-        s += `<rect x="${wx}" y="${wy}" width="${ww}" height="${wh}" fill="${fill}"${blink}/>`;
+        if (lit > 0.42 && rnd() > 0.82) {
+          const d = rnd() * 14;
+          if (lit <= 0.84 && alpha === 1 && !hiddenSpot(x + wx + ww, y + wy + wh)) blinks.push({ x: x + wx, y: y + wy, w: ww, h: wh, wall, d });
+        }
+        s += `<rect x="${wx}" y="${wy}" width="${ww}" height="${wh}" fill="${fill}"/>`;
         s += `<path d="M${wx + ww * 0.55} ${wy}v${wh}" stroke="${wall}" stroke-width="3"/>`;
         s += `<path d="M${wx - 3} ${wy + wh + 2}h${ww + 6}" stroke="#e8f0ff" stroke-width="4" stroke-linecap="round"/>`;
         if (lit > 0.84) {
           for (let i = 0; i < 4; i++) {
             const col = BULBS[Math.floor(rnd() * 5)];
-            s += `<circle class="bulb" cx="${wx + 6 + (i * (ww - 12)) / 3}" cy="${wy + 7 + (i % 2) * 5}" r="3.4" fill="${col}" style="animation-delay:-${(rnd() * 2).toFixed(1)}s"/>`;
+            const lx = wx + 6 + (i * (ww - 12)) / 3;
+            const ly = wy + 7 + (i % 2) * 5;
+            const live = !hiddenSpot(x + lx, y + ly);
+            const d = rnd() * 2;
+            if (live) lights.push({ x: x + lx, y: y + ly, r: 3.4, c: col, d, a: alpha });
+            s += `<circle cx="${lx}" cy="${ly}" r="3.4" fill="${col}" opacity="${live ? DIM : 1}"/>`;
           }
         }
       }
@@ -35,9 +50,14 @@ window.Scene = (() => {
     return s;
   }
 
+  const TREE = { x: 1795, y: 545, k: 0.7 };
+
+  const STAR_OUT = 'M0-52 13-17 50-15 21 8 31 44 0 23-31 44-21 8-50-15-13-17Z';
+  const STAR_IN = 'M0-30 8-10 28-9 12 4 18 24 0 13-18 24-12 4-28-9-8-10Z';
+
   function tree() {
     const tiers = [[150, 0, 150], [215, 105, 175], [285, 225, 200], [350, 355, 215]];
-    let s = '<g class="yard-tree" transform="translate(1795 545) scale(.7)"><rect x="-24" y="540" width="48" height="80" fill="#5a3826"/>';
+    let s = `<g transform="translate(${TREE.x} ${TREE.y}) scale(${TREE.k})"><rect x="-24" y="540" width="48" height="80" fill="#5a3826"/>`;
     [...tiers].reverse().forEach(([w, y, h], i) => {
       const hw = w / 2;
       s += `<path d="M0 ${y}C${hw * 0.25} ${y + h * 0.5} ${hw * 0.6} ${y + h * 0.8} ${hw} ${y + h}Q${hw * 0.75} ${y + h + 22} ${hw * 0.5} ${y + h + 4}Q${hw * 0.25} ${y + h + 28} 0 ${y + h + 8}Q${-hw * 0.25} ${y + h + 28} ${-hw * 0.5} ${y + h + 4}Q${-hw * 0.75} ${y + h + 22} ${-hw} ${y + h}C${-hw * 0.6} ${y + h * 0.8} ${-hw * 0.25} ${y + h * 0.5} 0 ${y}Z" fill="${['#0e4a3c', '#12594a', '#176a57', '#1d7c65'][i]}"/>`;
@@ -49,10 +69,11 @@ window.Scene = (() => {
         const col = BULBS[(k + i) % 5];
         const bx = (k / (n - 1) - 0.5) * w * 0.62;
         const by = y + h * 0.72 + Math.cos((k / (n - 1) - 0.5) * 3) * 18;
-        s += `<circle class="bulb" cx="${bx}" cy="${by}" r="${10 + i}" fill="${col}" style="animation-delay:-${(rnd() * 2).toFixed(1)}s"/><circle cx="${bx - 3}" cy="${by - 4}" r="3" fill="#fff" opacity=".7"/>`;
+        lights.push({ x: TREE.x + bx * TREE.k, y: TREE.y + by * TREE.k, r: (10 + i) * TREE.k, c: col, d: rnd() * 2, a: 1, glint: TREE.k });
+        s += `<circle cx="${bx}" cy="${by}" r="${10 + i}" fill="${col}" opacity="${DIM}"/><circle cx="${bx - 3}" cy="${by - 4}" r="3" fill="#fff" opacity=".7"/>`;
       }
     });
-    s += '<g class="tree-star"><path d="M0-52 13-17 50-15 21 8 31 44 0 23-31 44-21 8-50-15-13-17Z" fill="#ff4a3d"/><path d="M0-30 8-10 28-9 12 4 18 24 0 13-18 24-12 4-28-9-8-10Z" fill="#ffd34d"/></g></g>';
+    s += `<path d="${STAR_OUT}" fill="#ff4a3d"/><path d="${STAR_IN}" fill="#ffd34d"/></g>`;
     return s;
   }
 
@@ -90,7 +111,7 @@ window.Scene = (() => {
       </defs>
       <rect width="1920" height="1080" fill="url(#sky)"/>${stars}
       <g transform="translate(270 0)"><circle cx="1330" cy="165" r="62" fill="#fff3cf"/><circle cx="1308" cy="150" r="11" fill="#eeddb0"/><circle cx="1350" cy="186" r="16" fill="#eeddb0"/></g>
-      <g opacity=".75">${house(620, 430, 9, 6, 62, 62, '#3a4680', '#323d72')}</g>
+      <g opacity=".75">${house(620, 430, 9, 6, 62, 62, '#3a4680', '#323d72', 0.75)}</g>
       ${house(-40, 330, 9, 8, 74, 68, '#4b5490', '#414a82')}
       ${house(1240, 400, 10, 7, 72, 68, '#565c98', '#4a5089')}
       <path d="M0 850Q400 790 860 846T1920 830V1080H0Z" fill="url(#snow1)"/>
@@ -99,12 +120,15 @@ window.Scene = (() => {
     </svg>`;
   }
 
-  /* Гирлянда на проводе вдоль верхнего края */
+  /* Гирлянда на проводе вдоль верхнего края. Лампочки разложены на пять слоёв:
+     у слоя меняется только прозрачность, это делает видеокарта без перерисовки. */
   function garland() {
     const spans = 8;
     const sw = 1920 / spans;
+    const wrap = (cls, delay, body) => `<div class="${cls}" style="animation-delay:-${delay}s"><svg viewBox="0 0 1920 80" preserveAspectRatio="xMidYMin slice" aria-hidden="true" focusable="false">${body}</svg></div>`;
     let wire = 'M0 6';
-    let bulbs = '';
+    let caps = '';
+    const phase = ['', '', '', '', ''];
     for (let i = 0; i < spans; i++) {
       const x0 = i * sw;
       wire += `Q${x0 + sw / 2} 74 ${x0 + sw} 6`;
@@ -112,13 +136,54 @@ window.Scene = (() => {
         const t = k / 6;
         const x = x0 + sw * t;
         const y = 6 * (1 - t) ** 2 + 2 * 74 * t * (1 - t) + 6 * t * t;
-        const c = BULBS[(i * 5 + k) % 5];
-        bulbs += `<g transform="translate(${x} ${y})"><rect x="-4" y="-2" width="8" height="8" rx="2" fill="#17352f"/><path class="bulb" style="animation-delay:-${((k * 7 + i * 3) % 10) / 5}s" d="M0 5c8 3 9 13 0 24-9-11-8-21 0-24z" fill="${c}"/></g>`;
+        caps += `<rect x="${x - 4}" y="${y - 2}" width="8" height="8" rx="2" fill="#17352f"/>`;
+        phase[(k * 2 + i * 3) % 5] += `<path transform="translate(${x} ${y})" d="M0 5c8 3 9 13 0 24-9-11-8-21 0-24z" fill="${BULBS[(i * 5 + k) % 5]}"/>`;
       }
     }
-    return `<svg viewBox="0 0 1920 80" preserveAspectRatio="xMidYMin slice" aria-hidden="true" focusable="false"><path d="${wire}" fill="none" stroke="#17352f" stroke-width="4"/>${bulbs}</svg>`;
+    return wrap('wire', 0, `<path d="${wire}" fill="none" stroke="#17352f" stroke-width="4"/>${caps}`) + phase.map((b, n) => wrap('glow', n * 0.4, b)).join('');
+  }
+
+  /* Живой свет двора: вызывается из общего цикла, где уже рисуется снег */
+  const starOut = new Path2D(STAR_OUT);
+  const starIn = new Path2D(STAR_IN);
+  function drawLights(x, t, W, H) {
+    // Та же раскладка, что у SVG: xMidYMax slice
+    const k = Math.max(W / 1920, H / 1080);
+    x.save();
+    x.translate((W - 1920 * k) / 2, H - 1080 * k);
+    x.scale(k, k);
+    for (const b of blinks) {
+      if ((t + b.d) % 14 < 14 * 0.62) continue;
+      x.fillStyle = '#182544';
+      x.fillRect(b.x, b.y, b.w, b.h);
+      x.fillStyle = b.wall;
+      x.fillRect(b.x + b.w * 0.55 - 1.5, b.y, 3, b.h);
+    }
+    for (const l of lights) {
+      x.globalAlpha = l.a * (0.5 + 0.5 * Math.cos((t + l.d) * Math.PI));
+      x.fillStyle = l.c;
+      x.beginPath();
+      x.arc(l.x, l.y, l.r, 0, Math.PI * 2);
+      x.fill();
+      if (!l.glint) continue;
+      x.globalAlpha = 0.7;
+      x.fillStyle = '#fff';
+      x.beginPath();
+      x.arc(l.x - 3 * l.glint, l.y - 4 * l.glint, 3 * l.glint, 0, Math.PI * 2);
+      x.fill();
+    }
+    x.globalAlpha = 1;
+    x.translate(TREE.x, TREE.y);
+    const s = TREE.k * (1.06 - 0.06 * Math.cos((t * Math.PI * 2) / 2.6));
+    x.scale(s, s);
+    x.fillStyle = '#ff4a3d';
+    x.fill(starOut);
+    x.fillStyle = '#ffd34d';
+    x.fill(starIn);
+    x.restore();
   }
 
   document.getElementById('yard').innerHTML = yard();
   document.getElementById('garland').innerHTML = garland();
+  if (!calm) window.FX.lights(drawLights);
 })();

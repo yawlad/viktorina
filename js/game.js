@@ -84,7 +84,7 @@
   function show(name) {
     document.querySelectorAll('.screen').forEach((s) => { s.hidden = s.id !== `screen-${name}`; });
     document.body.dataset.screen = name;
-    FX.snow(name !== 'question');
+    FX.scene({ snow: name !== 'question', yard: name !== 'question' && name !== 'board' });
     if (name !== 'final') FX.fireworks(false);
     scrollTo(0, 0);
     const el = $(`screen-${name}`);

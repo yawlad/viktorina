@@ -9,7 +9,7 @@ window.Host = (() => {
   const flake = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".9"><path d="M0-10V10M-8.700-5 8.700 5M-8.700 5 8.700-5"/></g>`;
 
   art.innerHTML = `
-  <svg viewBox="0 0 340 440" aria-hidden="true" focusable="false">
+  <div class="breath"><svg viewBox="0 0 340 440" aria-hidden="true" focusable="false">
     <defs>
       <radialGradient id="skin" cx=".5" cy=".4" r=".7"><stop offset="0" stop-color="#ffd9bd"/><stop offset="1" stop-color="#f0ab86"/></radialGradient>
       <linearGradient id="beard" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#d3e0f5"/></linearGradient>
@@ -67,12 +67,11 @@ window.Host = (() => {
       </g>
       <g class="only-90"><path d="M124 214q4 78 46 84 42-6 46-84" fill="none" stroke="#c98f14" stroke-width="9"/><path d="M124 214q4 78 46 84 42-6 46-84" fill="none" stroke="#ffd34d" stroke-width="7" stroke-dasharray="9 4"/><path d="M170 292l6 12 14 1-11 9 4 14-13-8-13 8 4-14-11-9 14-1z" fill="#ffd34d" stroke="#c98f14" stroke-width="2"/></g>
     </g>
-  </svg>`;
+  </svg></div>`;
 
   const $ = (s) => art.querySelector(s);
-  const el = { all: $('#h-all'), head: $('#h-head'), armL: $('#h-armL'), armR: $('#h-armR'), mouth: $('#h-mouth'), eyes: $('#h-eyes'), smile: $('#h-smile-eyes'), brows: $('#h-brows'), pupils: $('#h-pupils'), beard: $('#h-beard') };
+  const el = { head: $('#h-head'), armL: $('#h-armL'), armR: $('#h-armR'), mouth: $('#h-mouth'), eyes: $('#h-eyes'), smile: $('#h-smile-eyes'), brows: $('#h-brows'), pupils: $('#h-pupils'), beard: $('#h-beard') };
 
-  gsap.set(el.all, { svgOrigin: '170 428' });
   gsap.set(el.head, { svgOrigin: '170 196' });
   gsap.set(el.beard, { svgOrigin: '170 160' });
   gsap.set(el.armL, { svgOrigin: '112 214' });
@@ -81,7 +80,6 @@ window.Host = (() => {
   gsap.set(el.eyes, { svgOrigin: '170 131' });
 
   if (!calm) {
-    gsap.to(el.all, { scaleY: 1.012, scaleX: 0.994, duration: 1.9, yoyo: true, repeat: -1, ease: 'sine.inOut' });
     gsap.to(el.beard, { rotation: 1.6, duration: 2.6, yoyo: true, repeat: -1, ease: 'sine.inOut' });
     (function blink() {
       gsap.to(el.eyes, { scaleY: 0.08, duration: 0.07, yoyo: true, repeat: 1 });
