@@ -99,6 +99,7 @@
     document.body.dataset.screen = name;
     FX.scene({ snow: name !== 'question', yard: name !== 'question' && name !== 'board' });
     if (name !== 'final') FX.fireworks(false);
+    Sound.track(name === 'question' ? q.topic.id : 'yard');
     scrollTo(0, 0);
     if (jokeCall) { jokeCall.kill(); jokeCall = null; }
     const el = $(`screen-${name}`);
@@ -357,7 +358,7 @@
     }
     save();
     $('controls').querySelectorAll('button').forEach((b) => { b.disabled = true; });
-    gsap.delayedCall(team == null ? 1.7 : 2.3, () => {
+    gsap.delayedCall(team == null ? 2.2 : 2.7, () => {
       q = null;
       board();
       if (team != null) countUp(team, value);
@@ -536,19 +537,28 @@
     try { localStorage.setItem(`${KEY}-muted`, Sound.muted ? '1' : ''); } catch { /* не критично */ }
     Sound.click();
   }
+  function toggleMusic() {
+    Sound.music = !Sound.music;
+    $('btn-music').setAttribute('aria-pressed', String(Sound.music));
+    try { localStorage.setItem(`${KEY}-nomusic`, Sound.music ? '' : '1'); } catch { /* не критично */ }
+    Sound.click();
+  }
   function toggleFull() {
     if (document.fullscreenElement) document.exitFullscreen();
     else document.documentElement.requestFullscreen?.().catch(() => { /* браузер запретил - играем в окне */ });
   }
   $('btn-sound').onclick = toggleSound;
+  $('btn-music').onclick = toggleMusic;
   $('btn-full').onclick = toggleFull;
   $('btn-full').hidden = !document.documentElement.requestFullscreen;
+  try { if (localStorage.getItem(`${KEY}-nomusic`)) toggleMusic(); } catch { /* не критично */ }
   try { if (localStorage.getItem(`${KEY}-muted`)) toggleSound(); } catch { /* не критично */ }
 
   addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || document.querySelector('dialog[open]') || e.target.matches('input')) return;
     // e.code не зависит от раскладки: русская и английская работают одинаково
     if (e.code === 'KeyM') { toggleSound(); return; }
+    if (e.code === 'KeyN') { toggleMusic(); return; }
     if (e.code === 'KeyF') { toggleFull(); return; }
     if (!q) return;
     if (e.code === 'Space') {

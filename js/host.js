@@ -286,7 +286,7 @@ window.Host = (() => {
   let typing = null;
   let hideCall = null;
   function hush() {
-    clearInterval(typing);
+    clearTimeout(typing);
     if (hideCall) hideCall.kill();
     gsap.killTweensOf(el.mouth);
     gsap.to(el.mouth, { scaleY: 0.25, duration: 0.1 });
@@ -295,7 +295,7 @@ window.Host = (() => {
 
   /* Реплика печатается по буквам, рот двигается в такт. hold - сколько секунд висит (0 - не исчезает). */
   function say(text, { mood: m, hold = 0 } = {}) {
-    clearInterval(typing);
+    clearTimeout(typing);
     if (hideCall) hideCall.kill();
     if (m) mood(m);
     // Невидимый остаток текста держит размер пузыря постоянным
@@ -305,24 +305,40 @@ window.Host = (() => {
     gsap.killTweensOf(bubble);
     gsap.fromTo(bubble, { autoAlpha: 0, scale: 0.85 }, { autoAlpha: 1, scale: 1, duration: 0.3, ease: 'back.out(1.8)' });
     const finish = () => {
-      clearInterval(typing);
+      clearTimeout(typing);
       shown.textContent = text;
       ghost.textContent = '';
       gsap.to(el.mouth, { scaleY: 0.25, duration: 0.12 });
       if (hold) hideCall = gsap.delayedCall(hold, hush);
     };
     if (calm) { finish(); return; }
+    // Рот и голос идут по гласным: сколько слогов в тексте, столько и «бебебе»
+    const OPEN = { а: 1.25, я: 1.25, о: 1.05, ё: 1.05, э: 0.95, е: 0.9, ы: 0.65, и: 0.6, у: 0.5, ю: 0.5 };
     let i = 0;
-    typing = setInterval(() => {
+    let from = 0; // начало текущей фразы
+    let spoken = 0;
+    const step = () => {
+      const ch = text[i].toLowerCase();
       i += 1;
       shown.textContent = text.slice(0, i);
       ghost.textContent = text.slice(i);
-      if (i % 3 === 0) {
-        gsap.to(el.mouth, { scaleY: 0.4 + Math.random() * 0.9, duration: 0.07 });
-        if (/[а-яё]/i.test(text[i] || '')) window.Sound.blip();
+      const now = performance.now();
+      if (OPEN[ch] && now - spoken > 112) {
+        spoken = now;
+        const len = text.slice(from).search(/[.!?]/);
+        const pos = len > 0 ? Math.min(1, (i - from) / len) : 0.5;
+        const mark = len > 0 ? text[from + len] : '.';
+        // Вопрос уходит вверх, восклицание звонче, обычная фраза плавно опускается
+        const pitch = mark === '?' ? 0.96 + 0.4 * pos * pos : mark === '!' ? 1.2 - 0.14 * pos : 1.08 - 0.18 * pos;
+        window.Sound.syllable(ch, { hard: /[дтнлсз]/i.test(text[i - 2] || ''), pitch, era: root.dataset.era });
+        gsap.timeline().to(el.mouth, { scaleY: OPEN[ch], duration: 0.05 }).to(el.mouth, { scaleY: 0.3, duration: 0.07 });
       }
-      if (i >= text.length) finish();
-    }, 32);
+      if (i >= text.length) { finish(); return; }
+      let wait = 38;
+      if (/[.!?]/.test(ch)) { from = i; if (text[i] === ' ') wait = 230; } else if (ch === ',' || ch === ':') wait = 130;
+      typing = setTimeout(step, wait);
+    };
+    step();
   }
 
   /* Реплика из колоды: пока не прозвучат все, ни одна не повторится */
