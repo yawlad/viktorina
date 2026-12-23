@@ -11,7 +11,6 @@
   const TOTAL = QUIZ.reduce((n, t) => n + t.levels.reduce((k, l) => k + l.length, 0), 0);
   const $ = (id) => document.getElementById(id);
   const small = matchMedia('(max-width: 900px), (max-height: 500px)');
-  const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
   /* ---------- мелкие помощники ---------- */
   function h(tag, props = {}, ...kids) {
@@ -80,6 +79,20 @@
     return { teams, timer, played: {}, cats, turn: 0 };
   }
 
+  /* ---------- шутки ведущего ---------- */
+  let jokeCall = null;
+  function joke() {
+    if (!document.querySelector('dialog[open]')) Host.say(Host.line('joke'), { mood: ['point', 'wave', 'think'][Math.floor(Math.random() * 3)], hold: 7 });
+  }
+  function jokeLater() {
+    jokeCall = gsap.delayedCall(20 + Math.random() * 8, () => { joke(); jokeLater(); });
+  }
+  $('host-art').onclick = (e) => {
+    if (e.detail) $('host-art').blur(); // чтобы пробел и дальше открывал ответ
+    if (q && q.phase !== 'question' && q.phase !== 'answer') return;
+    joke();
+  };
+
   /* ---------- экраны ---------- */
   function show(name) {
     document.querySelectorAll('.screen').forEach((s) => { s.hidden = s.id !== `screen-${name}`; });
@@ -87,6 +100,7 @@
     FX.scene({ snow: name !== 'question', yard: name !== 'question' && name !== 'board' });
     if (name !== 'final') FX.fireworks(false);
     scrollTo(0, 0);
+    if (jokeCall) { jokeCall.kill(); jokeCall = null; }
     const el = $(`screen-${name}`);
     gsap.killTweensOf(el);
     gsap.fromTo(el, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.35 });
@@ -104,7 +118,7 @@
       gsap.from('#host-art svg', { yPercent: 110, duration: 0.9, ease: 'back.out(1.2)', delay: 0.4 });
     }
     gsap.delayedCall(1.4, () => {
-      if (document.body.dataset.screen === 'intro') Host.say('С наступающим! Мешок с вопросами уже у меня.', { mood: 'wave' });
+      if (document.body.dataset.screen === 'intro') Host.say(Host.line('hello'), { mood: 'wave' });
     });
   }
 
@@ -125,7 +139,7 @@
   function setup() {
     setRows(state ? state.teams.map((t) => t.name) : ['', '']);
     show('setup');
-    Host.say('Делитесь на команды. Имена можно придумать смешные!', { mood: 'point' });
+    Host.say(Host.line('setup'), { mood: 'point' });
     if (!FX.calm) gsap.from('.setup-card', { y: 70, duration: 0.6, ease: 'back.out(1.3)' });
   }
 
@@ -190,8 +204,6 @@
       }, h('span', { class: 'team-name' }, t.name), h('span', { class: 'team-score' }, String(t.score)), h('span', { class: 'team-turn' }, 'выбирает')))));
   }
 
-  const TURN = [(n) => `${n}, ваш ход! Выбирайте эпоху и баллы.`, (n) => `Следующий ход: ${n}. Рискнёте или по мелочи?`, (n) => `${n}, какой вопрос открываем?`];
-
   function board(first = false) {
     renderPanels();
     renderTeams();
@@ -204,9 +216,10 @@
       gsap.from('.panel', { y: 80, opacity: 0, stagger: 0.15, duration: 0.6, ease: 'power3.out', clearProps: 'transform,opacity' });
       gsap.from('.cell', { scale: 0, rotation: () => gsap.utils.random(-25, 25), duration: 0.5, stagger: { each: 0.025, from: 'random' }, ease: 'back.out(1.7)', delay: 0.35, clearProps: 'transform,opacity' });
     }
-    if (!left) { Host.say('Мешок пуст! Подводим итоги.', { mood: 'happy' }); return; }
+    if (!left) { Host.say(Host.line('empty'), { mood: 'happy' }); return; }
     const name = state.teams[state.turn].name;
-    Host.say(first ? `Марки или кассеты? Первый ход: ${name}!` : left === 1 ? 'Последний вопрос! Ну, кто кого?' : pick(TURN)(name), { mood: 'point', hold: small.matches ? 5 : 0 });
+    Host.say(Host.line(first ? 'first' : left === 1 ? 'last' : 'turn', { name }), { mood: 'point', hold: small.matches ? 5 : 0 });
+    jokeLater();
   }
 
   /* ---------- вопрос ---------- */
@@ -261,13 +274,11 @@
       .set('.cat', { y: 170 })
       .set('.cat-title, .cat-sub', { opacity: 0 })
       .to('.cat-svg', { rotation: 5, duration: 0.09, yoyo: true, repeat: 13, ease: 'sine.inOut' })
-      .to('.cat', { y: 0, duration: 0.55, ease: 'back.out(2.2)', onStart: () => { Sound.meow(); Host.say('Ой! Кто это у меня в мешке?', { mood: 'shock' }); } })
+      .to('.cat', { y: 0, duration: 0.55, ease: 'back.out(2.2)', onStart: () => { Sound.meow(); Host.say(Host.line('cat'), { mood: 'shock' }); } })
       .fromTo('.cat-title', { opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1, duration: 0.5, ease: 'back.out(2)' }, '<.15')
       .to('.cat-sub', { opacity: 1, duration: 0.3 })
       .to('.cat-eyes', { scaleY: 0.1, transformOrigin: '50% 50%', duration: 0.09, yoyo: true, repeat: 3, repeatDelay: 0.25 });
   }
-
-  const THINK = ['Читаем вопрос вслух и думаем!', 'Хороший вопрос. Сам в мешок клал!', 'Без подсказок из зала!', 'Ну-ка, кто помнит?'];
 
   function showQuestion() {
     if (!q) return;
@@ -281,7 +292,7 @@
       h('p', { class: 'answer', id: 'answer', hidden: true }));
     setControls([['Подсказка', hint, 'ghost', 'П'], ['Показать ответ', reveal, 'main', 'Пробел'], ['К табло', backToBoard, 'quiet', 'Esc']]);
     renderTimer();
-    Host.say(q.level === 2 ? 'Вопрос для знатоков. Тут надо подумать!' : pick(THINK), { mood: 'think', hold: 7 });
+    Host.say(Host.line(q.level === 2 ? 'hard' : 'think', { era: q.topic.id }), { mood: 'think', hold: 7 });
     if (!FX.calm) gsap.from('#q-text', { y: 26, opacity: 0, duration: 0.5, ease: 'power3.out' });
     $('q-text').focus({ preventScroll: true });
   }
@@ -294,7 +305,7 @@
     ul.replaceChildren(...q.options.map((o, i) => h('li', { class: o === q.item.a ? 'right' : 'wrong' }, h('b', {}, 'АБВГ'[i]), h('span', {}, o))));
     $('tv-content').classList.add('with-options');
     $('controls').querySelector('.btn-ghost')?.remove();
-    Host.say('Так и быть, подскажу. Один из четырёх!', { mood: 'point', hold: 5 });
+    Host.say(Host.line('hint'), { mood: 'point', hold: 5 });
     if (!FX.calm) gsap.from('#options li', { x: -40, opacity: 0, stagger: 0.09, duration: 0.35, ease: 'power2.out', clearProps: 'transform,opacity' });
   }
 
@@ -327,9 +338,6 @@
     if (!FX.calm) gsap.from('.ask-teams .btn', { y: 30, opacity: 0, stagger: 0.06, duration: 0.3, clearProps: 'transform,opacity' });
   }
 
-  const YES = ['Верно! Подарок ваш!', 'Вот это память!', 'Молодцы! Аж борода заискрилась!', 'Браво! Мандаринку победителям!'];
-  const NO = ['Ничего, в новом году вспомните!', 'Бывает! Зато теперь знаете.', 'Не беда. Следующий точно ваш!'];
-
   function award(team) {
     if (!q || q.phase !== 'answer') return;
     q.phase = 'closing';
@@ -339,13 +347,13 @@
     if (team == null) {
       state.turn = (state.turn + 1) % state.teams.length;
       Sound.nobody();
-      Host.say(pick(NO), { mood: 'sad' });
+      Host.say(Host.line('no', { era: q.topic.id }), { mood: 'sad' });
     } else {
       state.teams[team].score += value;
       state.turn = team; // ответил верно - выбирает следующий вопрос
       Sound.correct();
       FX.confetti(innerWidth * 0.6, innerHeight * 0.62);
-      Host.say(pick(YES), { mood: 'happy' });
+      Host.say(Host.line('yes', { era: q.topic.id }), { mood: 'happy' });
     }
     save();
     $('controls').querySelectorAll('button').forEach((b) => { b.disabled = true; });
@@ -419,7 +427,7 @@
         q.left = 0;
         stopTimer();
         Sound.timeUp();
-        Host.say('Время вышло! Ваш ответ?', { mood: 'shock' });
+        Host.say(Host.line('timeUp'), { mood: 'shock' });
       }
       renderTimer();
     }, 1000);
@@ -447,7 +455,7 @@
     FX.fireworks(true);
     FX.confetti(innerWidth / 2, innerHeight * 0.5, 200);
     const names = winners.map((t) => t.name).join(' и ');
-    Host.say(solo ? `${points(list[0].score)}! С Новым годом, счастья и здоровья!` : winners.length > 1 ? `${names} поровну! Дружба победила. С Новым годом!` : `${names}, поздравляю! С Новым годом всех, счастья и здоровья!`, { mood: 'party' });
+    Host.say(solo ? Host.line('solo', { name: points(list[0].score) }) : Host.line(winners.length > 1 ? 'draw' : 'win', { name: names }), { mood: 'party' });
     if (!FX.calm) {
       gsap.from('.logo-final .logo-b', { scale: 0.2, rotation: -12, opacity: 0, duration: 1, ease: 'elastic.out(1,.55)' });
       gsap.from('.place', { yPercent: 120, opacity: 0, duration: 0.7, stagger: 0.25, ease: 'back.out(1.3)', delay: 0.3 });
@@ -510,7 +518,7 @@
     save();
     Sound.click();
     board();
-    Host.say('Отмотали назад, как кассету!', { mood: 'point' });
+    Host.say(Host.line('undo'), { mood: 'point' });
   };
   $('btn-finish').onclick = () => {
     if (q) return;

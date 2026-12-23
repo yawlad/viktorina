@@ -71,17 +71,15 @@ button:disabled { cursor: default; }
 [aria-pressed='true'] .snd-off, [aria-pressed='false'] .snd-on { display: none; }
 
 /* ---------- ведущий ---------- */
-#host { --coat: #cf2a2f; --mitt: #1d5fae; position: fixed; z-index: 30; left: calc(50% - 53rem); bottom: 1rem; width: 32rem; pointer-events: none; transition: left .7s cubic-bezier(.3, 1.2, .5, 1), width .7s cubic-bezier(.3, 1.2, .5, 1), bottom .7s; }
-#host[data-era='nineties'] { --coat: #b5124f; --mitt: #f0ab86; }
+#host { --coat: #cf2a2f; position: fixed; z-index: 30; left: calc(50% - 53rem); bottom: 1rem; width: 32rem; pointer-events: none; transition: left .7s cubic-bezier(.3, 1.2, .5, 1), width .7s cubic-bezier(.3, 1.2, .5, 1), bottom .7s; }
+#host[data-era='nineties'] { --coat: #b5124f; }
 /* Отдельный слой: движения ведущего не задевают остальной экран */
-#host-art { will-change: transform; }
-.breath { transform-origin: 50% 97%; animation: breath 3.8s infinite ease-in-out; }
+#host-art { display: block; width: 100%; padding: 0; will-change: transform; pointer-events: auto; border-radius: 3rem; }
+.hat-text { font: 400 30px Russo, sans-serif; }
+.breath { display: block; transform-origin: 50% 97%; animation: breath 3.8s infinite ease-in-out; }
 @keyframes breath { 50% { transform: scale(.994, 1.012); } }
 #host-art svg { display: block; width: 100%; overflow: visible; }
 .coat { fill: var(--coat); transition: fill .4s; }
-.mitt { fill: var(--mitt); transition: fill .4s; }
-.belt { fill: #1c5aa3; }
-[data-era='nineties'] .belt { fill: #1b1b28; }
 [data-era='ussr'] .only-90, [data-era='nineties'] .only-ussr { display: none; }
 #bubble { position: absolute; left: 50%; bottom: calc(100% + 1rem); translate: -50% 0; width: 32rem; font-size: 1.7rem; }
 #bubble-box { position: relative; padding: 1.5rem 1.8rem; border-radius: 1.8rem; background: #fff; color: var(--ink); font-weight: 600; line-height: 1.3; box-shadow: 0 1rem 2.5rem #0005; visibility: hidden; transform-origin: 50% 100%; }
@@ -323,6 +321,7 @@ dialog h2 { font: 400 3.6rem/1.1 Lobster, cursive; color: var(--red); margin-bot
   .btn kbd { display: none; }
   .btn { font-size: 1.7rem; }
   #garland { height: 3.4rem; }
+  #host-art { pointer-events: none; }
   #host, [data-screen] #host { left: .8rem; width: 9rem; bottom: .4rem; }
   #bubble, [data-screen] #bubble { left: calc(100% + 1.2rem); bottom: 1.6rem; translate: none; width: min(26rem, calc(100vw - 12.5rem)); font-size: 1.45rem; }
   #bubble-box { padding: 1rem 1.3rem; transform-origin: 0 60%; }

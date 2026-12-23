@@ -6,68 +6,222 @@ window.Host = (() => {
   const bubbleText = document.getElementById('bubble-text');
   const calm = window.FX.calm;
 
-  const flake = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".9"><path d="M0-10V10M-8.700-5 8.700 5M-8.700 5 8.700-5"/></g>`;
+  /* ---------- рисунок ---------- */
+  const flake = (x, y, s, c = '#fff') => `<g transform="translate(${x} ${y}) scale(${s})" stroke="${c}" stroke-width="2.2" stroke-linecap="round" fill="none"><path d="M0-12V12M-10.400-6 10.400 6M-10.400 6 10.400-6M-3-10 0-7 3-10M-3 10 0 7 3 10M-10-2.400-6-3.500-7.200-7.600M10 2.400 6 3.500 7.200 7.600M-10 2.400-6 3.500-7.200 7.600M10-2.400 6-3.500 7.200-7.600"/></g>`;
+
+  const quad = (a, b, c, t) => (1 - t) ** 2 * a + 2 * t * (1 - t) * b + t * t * c;
+
+  /* Пушистая опушка вдоль кривой: белые комочки, под ними голубая тень */
+  function fur(x0, y0, cx, cy, x1, y1, r, n) {
+    let back = '';
+    let front = '';
+    for (let i = 0; i <= n; i++) {
+      const x = quad(x0, cx, x1, i / n).toFixed(1);
+      const y = quad(y0, cy, y1, i / n);
+      const k = r * [1, 0.88, 1.06, 0.92][i % 4];
+      back += `<circle cx="${x}" cy="${(y + r * 0.28).toFixed(1)}" r="${k.toFixed(1)}"/>`;
+      front += `<circle cx="${x}" cy="${y.toFixed(1)}" r="${(k * 0.93).toFixed(1)}"/>`;
+    }
+    return `<g fill="#bccde8">${back}</g><g fill="#fff">${front}</g>`;
+  }
+
+  /* Золотая цепь: звенья разложены по кривой через равные промежутки и повёрнуты вдоль неё */
+  function chain() {
+    const cubic = (a, b, c, d, t) => (1 - t) ** 3 * a + 3 * t * (1 - t) ** 2 * b + 3 * t * t * (1 - t) * c + t ** 3 * d;
+    const pts = [];
+    for (let k = 0; k <= 200; k++) {
+      const t = k / 200;
+      pts.push([cubic(122, 104, 134, 170, t), cubic(192, 246, 280, 281, t)]);
+    }
+    const half = [];
+    let walked = 0;
+    let next = 0;
+    for (let k = 1; k < pts.length; k++) {
+      const dx = pts[k][0] - pts[k - 1][0];
+      const dy = pts[k][1] - pts[k - 1][1];
+      walked += Math.hypot(dx, dy);
+      if (walked >= next) { half.push([pts[k][0], pts[k][1], (Math.atan2(dy, dx) * 180) / Math.PI]); next += 8.6; }
+    }
+    const link = ([x, y, a], i) => (i % 2
+      ? `<ellipse transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${a.toFixed(0)})" rx="6.200" ry="2.200" fill="#ffe27a" stroke="#a86a08" stroke-width="1.200"/>`
+      : `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${a.toFixed(0)})" fill="none"><ellipse rx="7" ry="5" stroke="#a86a08" stroke-width="5"/><ellipse rx="7" ry="5" stroke="#ffcf3d" stroke-width="3"/><path d="M-4-4.600Q0-6 4-4.600" stroke="#fff6cf" stroke-width="1.400" stroke-linecap="round"/></g>`);
+    const left = half.map(link).join('');
+    return `${left}<g transform="translate(340 0) scale(-1 1)">${left}</g>`;
+  }
+
+  const strands = (d, c = '#b4c6e6', w = 2.4) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+
+  /* Рука нарисована один раз, вторая - зеркально */
+  const sleeve = `
+    <path d="M118 200q-44 12-68 58l34 34q26-20 46-38z" class="coat"/>
+    <path d="M118 200q-44 12-68 58l34 34q26-20 46-38z" fill="url(#armShade)"/>
+    <path d="M100 222q-12 8-20 22M112 236q-12 8-20 20" fill="none" stroke="#000" stroke-opacity=".16" stroke-width="3" stroke-linecap="round"/>`;
+  const mitten = `
+    <g class="only-ussr">
+      <path d="M58 270 82 294q-2 22-20 28-20 6-32-8-10-14 0-28 10-14 28-16z" fill="#1d5fae"/>
+      <path d="M58 272q14-10 22 0 6 10-6 18-10 4-18-4z" fill="#2a74cc"/>
+      <path d="M34 300q2 14 18 18" fill="none" stroke="#123f78" stroke-width="3" stroke-linecap="round" opacity=".6"/>
+      ${flake(50, 300, 0.75, '#dff0ff')}
+      ${fur(50, 260, 66, 276, 84, 292, 11, 5)}
+    </g>`;
+  const fist = `
+    <path d="M60 272 82 294q0 18-16 25-18 7-32-6-11-13-1-27 11-13 27-14z" fill="url(#skinHand)"/>
+    <path d="M34 292q8-4 13 2M31 302q8-3 13 3M36 312q7-3 12 2" fill="none" stroke="#c97b58" stroke-width="2.200" stroke-linecap="round"/>
+    <path d="M58 280q12-8 18 2 4 9-8 14-9 3-15-5z" fill="#f6bd9b" stroke="#d58c69" stroke-width="1.500"/>`;
+  const cuff = '<path d="M46 262 80 296" stroke="#f4f6fb" stroke-width="11" stroke-linecap="round"/><path d="M52 261 84 293" stroke="#000" stroke-opacity=".12" stroke-width="3"/>';
+
+  const mirror = (s) => `<g transform="translate(340 0) scale(-1 1)">${s}</g>`;
+
+  const sack = `
+    <g class="only-ussr">
+      <path d="M50 330V296q0-13 12-13t12 11" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"/><path d="M50 330V296q0-13 12-13t12 11" fill="none" stroke="#e0323a" stroke-width="9" stroke-dasharray="7 8"/>
+      <g transform="rotate(-9 26 322)"><path d="M6 306h40v36H6z" fill="#2fa58e"/><path d="M22 306h8v36h-8zM6 318h40v7H6z" fill="#ffd34d"/><path d="M26 306q-16-14-15-3 2 5 15 3 14 2 15-3 1-11-15 3z" fill="none" stroke="#ffd34d" stroke-width="4"/></g>
+      <circle cx="84" cy="328" r="13" fill="#ff9a2e"/><path d="M84 316q7-8 13-3-4 7-13 3z" fill="#3f9a52"/>
+      <path d="M12 342q42-16 86 0 16 38 8 74-4 12-18 12H20q-14 0-17-12-6-38 9-74z" fill="#8a5a35"/>
+      <path d="M12 342q42-16 86 0l-3 12q-40-14-80 0z" fill="#a8744a"/><path d="M14 352q40-13 82 0" fill="none" stroke="#f2d9a2" stroke-width="4" stroke-dasharray="7 4"/>
+      <path d="M24 366q-6 26 0 50M88 364q4 26-2 52" fill="none" stroke="#5f3b20" stroke-width="3" stroke-linecap="round" opacity=".6"/>
+      <path d="M34 378h30v28H34z" fill="#c8343a"/><path d="M34 378h30v28H34z" fill="none" stroke="#f2d9a2" stroke-width="2.400" stroke-dasharray="5 3"/>${flake(49, 392, 0.8)}
+    </g>
+    <g class="only-90">
+      <g transform="rotate(-12 40 330)"><path d="M20 304h44v32H20z" fill="#1b1b24"/><path d="M25 308h34v9H25z" fill="#ff6db3"/><circle cx="34" cy="325" r="5" fill="#eee"/><circle cx="50" cy="325" r="5" fill="#eee"/></g>
+      <path d="M24 350q-2-32 28-32t30 32" fill="none" stroke="#24439c" stroke-width="6"/>
+      <rect x="2" y="340" width="106" height="88" rx="9" fill="#eef1f8"/><rect x="2" y="340" width="106" height="88" rx="9" fill="url(#plaid)"/>
+      <path d="M6 354h98" stroke="#1d2f70" stroke-width="4"/><path d="M6 354h98" stroke="#ffd34d" stroke-width="2" stroke-dasharray="3 3"/><rect x="80" y="351" width="7" height="13" rx="2" fill="#ffcf3d"/>
+      <path d="M2 419q53 12 106 0v2q0 7-9 7H11q-9 0-9-7z" fill="#000" opacity=".15"/>
+    </g>`;
+
+  const staff = `
+    <g class="only-ussr">
+      <circle cx="293" cy="96" r="56" fill="url(#glow)"/>
+      <path d="M293 122V424" stroke="#8fb9e0" stroke-width="12" stroke-linecap="round"/><path d="M291 122V424" stroke="#eaf5ff" stroke-width="7" stroke-linecap="round"/>
+      <path d="M287 150l12 12M287 176l12 12M287 202l12 12M287 228l12 12M287 254l12 12M287 330l12 12M287 356l12 12M287 382l12 12M287 408l12 12" stroke="#4aa3e0" stroke-width="5"/>
+      <path d="M281 132h24l-5 12h-14z" fill="#ffd34d"/><circle cx="293" cy="130" r="6" fill="#ff5a4f"/>
+      <g transform="translate(293 94)"><path d="M0-42 8-15 33-27 18-3 42 9 15 11 20 38 0 20-20 38-15 11-42 9-18-3-33-27-8-15Z" fill="#a9dcff" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><path d="M0-42 8-15 0 0-8-15ZM42 9 15 11 0 0 18-3ZM20 38 0 20 0 0 15 11ZM-20 38-15 11 0 0 0 20ZM-42 9-18-3 0 0-15 11Z" fill="#fff" opacity=".45"/><circle r="8" fill="#fff"/><circle r="4" fill="#5fb6e8"/></g>
+    </g>
+    <g class="only-90" transform="rotate(8 292 290)">
+      <path d="M302 236v-44" stroke="#101016" stroke-width="7" stroke-linecap="round"/><path d="M300 232v-38" stroke="#4b4b58" stroke-width="2" stroke-linecap="round"/>
+      <rect x="274" y="226" width="36" height="92" rx="7" fill="#22222c"/><rect x="274" y="226" width="7" height="92" rx="3.500" fill="#4a4a58"/>
+      <path d="M284 233h20" stroke="#0b0b10" stroke-width="4" stroke-dasharray="3 2"/><rect x="283" y="241" width="22" height="13" rx="2" fill="#a6f08a"/><path d="M286 247h12" stroke="#2f6b22" stroke-width="2.500" stroke-dasharray="3 1.500"/>
+      <path d="M285 262h18M285 270h18M285 278h18" stroke="#e8e8f0" stroke-width="4.500" stroke-dasharray="4.500 2.250"/>
+    </g>`;
+
+  const coatPath = 'M118 196q52-26 104 0 24 60 38 182-90 26-180 0 14-122 38-182z';
+  const jacketPath = 'M118 196q52-26 104 0 22 56 34 166-86 24-172 0 12-110 34-166z';
+  const hem = Array.from({ length: 11 }, (_, i) => {
+    const t = 0.04 + (i / 10) * 0.92;
+    return `<path transform="translate(${quad(84, 170, 256, t).toFixed(1)} ${quad(350, 376, 350, t).toFixed(1)})" d="M0-6 5 0 0 6-5 0z"/>`;
+  }).join('');
 
   art.innerHTML = `
-  <div class="breath"><svg viewBox="0 0 340 440" aria-hidden="true" focusable="false">
+  <span class="breath"><svg viewBox="0 0 340 440" aria-hidden="true" focusable="false">
     <defs>
-      <radialGradient id="skin" cx=".5" cy=".4" r=".7"><stop offset="0" stop-color="#ffd9bd"/><stop offset="1" stop-color="#f0ab86"/></radialGradient>
-      <linearGradient id="beard" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#d3e0f5"/></linearGradient>
-      <linearGradient id="shade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".22"/><stop offset=".3" stop-color="#000" stop-opacity="0"/><stop offset=".75" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".25"/></linearGradient>
+      <radialGradient id="skin" cx=".5" cy=".42" r=".62"><stop offset="0" stop-color="#ffe0c6"/><stop offset=".7" stop-color="#f8bf9b"/><stop offset="1" stop-color="#e29a74"/></radialGradient>
+      <linearGradient id="skinHand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcfb0"/><stop offset="1" stop-color="#e9a27e"/></linearGradient>
+      <radialGradient id="nose" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#ffc0ae"/><stop offset=".5" stop-color="#ff8a75"/><stop offset="1" stop-color="#dd5a4c"/></radialGradient>
+      <radialGradient id="blush"><stop offset="0" stop-color="#ff5f55" stop-opacity=".7"/><stop offset="1" stop-color="#ff5f55" stop-opacity="0"/></radialGradient>
+      <radialGradient id="iris"><stop offset="0" stop-color="#8fd0ff"/><stop offset="1" stop-color="#1f5fae"/></radialGradient>
+      <radialGradient id="glow"><stop offset="0" stop-color="#cfeeff" stop-opacity=".75"/><stop offset="1" stop-color="#cfeeff" stop-opacity="0"/></radialGradient>
+      <linearGradient id="beard" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".6" stop-color="#f1f6ff"/><stop offset="1" stop-color="#cbdaf2"/></linearGradient>
+      <linearGradient id="shade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".28"/><stop offset=".25" stop-color="#000" stop-opacity="0"/><stop offset=".45" stop-color="#fff" stop-opacity=".1"/><stop offset=".7" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient>
+      <linearGradient id="armShade" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".14"/><stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".3"/></linearGradient>
+      <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1a8"/><stop offset=".5" stop-color="#ffc930"/><stop offset="1" stop-color="#c17d0c"/></linearGradient>
+      <linearGradient id="lens" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d0d14"/><stop offset="1" stop-color="#4b3a63"/></linearGradient>
+      <pattern id="plaid" width="26" height="26" patternUnits="userSpaceOnUse" x="2" y="340"><path d="M0 6h26M0 19h26" stroke="#2b4fb8" stroke-width="5" opacity=".75"/><path d="M6 0v26M19 0v26" stroke="#d8343c" stroke-width="4" opacity=".7"/></pattern>
     </defs>
-    <ellipse class="h-shadow" cx="170" cy="427" rx="112" ry="11" fill="#0a1230" opacity=".32"/>
-    <g id="h-all">
-      <g id="h-armR">
-        <g class="only-ussr">
-          <path d="M296 120V424" stroke="#e9f2ff" stroke-width="9" stroke-linecap="round"/>
-          <path d="M296 130V424" stroke="#5fb6e8" stroke-width="9" stroke-dasharray="14 22" stroke-linecap="butt"/>
-          <g transform="translate(296 98)"><path d="M0-34 9-10 34-8 14 7 21 31 0 17-21 31-14 7-34-8-9-10Z" fill="#bfe8ff" stroke="#fff" stroke-width="3" stroke-linejoin="round"/><circle r="6" fill="#fff"/></g>
-        </g>
-        <path d="M226 206q40 12 62 62l-34 26q-26-22-44-34z" class="coat"/>
-        <path d="M296 262 252 298" stroke="#fff" stroke-width="24" stroke-linecap="round"/>
-        <circle cx="292" cy="288" r="20" class="mitt"/><path d="M276 280q-8-14 4-18 10 0 12 14z" class="mitt"/>
-      </g>
-      <path d="M112 396h48v26q0 6-6 6h-44q-12 0-10-10 2-8 12-10z" fill="#7a7f92"/><path d="M228 396h-48v26q0 6 6 6h44q12 0 10-10-2-8-12-10z" fill="#7a7f92"/>
-      <path d="M118 196q52-26 104 0 24 60 40 196-92 26-184 0 16-136 40-196z" class="coat"/>
-      <g class="only-ussr">${flake(104, 330, 1.1)}${flake(236, 322, 1.1)}${flake(120, 372, .7)}${flake(222, 366, .7)}</g>
-      <path d="M118 196q52-26 104 0 24 60 40 196-92 26-184 0 16-136 40-196z" fill="url(#shade)"/>
-      <g class="only-ussr"><path d="M158 200h24v196h-24z" fill="#fff"/><path d="M76 380q94 28 188 0l3 22q-97 28-194 0z" fill="#fff"/></g>
-      <path d="M91 296q79 22 158 0l4 24q-83 22-166 0z" class="belt"/><rect x="152" y="300" width="36" height="32" rx="5" fill="none" stroke="#ffd34d" stroke-width="6"/>
-      <g class="only-90"><path d="M170 300 128 200l-16 8 8 46 12 2-6 12zM170 300l42-100 16 8-8 46-12 2 6 12z" fill="#7c0f3c"/><circle cx="170" cy="350" r="6" fill="#ffd34d"/><circle cx="170" cy="374" r="6" fill="#ffd34d"/><path d="M96 352h42M202 352h42" stroke="#7c0f3c" stroke-width="6"/></g>
-      <g id="h-armL">
-        <path d="M116 204q-42 12-64 60l32 28q26-20 46-34z" class="coat"/>
-        <path d="M44 260 88 298" stroke="#fff" stroke-width="24" stroke-linecap="round"/>
-        <circle cx="48" cy="288" r="20" class="mitt"/><path d="M64 280q8-14-4-18-10 0-12 14z" class="mitt"/>
-      </g>
-      <g id="h-head">
-        <path d="M112 110q-14 50 4 84h108q18-34 4-84z" fill="#e6eefb"/>
-        <ellipse cx="170" cy="136" rx="54" ry="50" fill="url(#skin)"/>
-        <g id="h-beard">
-          <path d="M112 126q-16 62 4 104 14 40 54 66 40-26 54-66 20-42 4-104-6 34-28 36-30-8-60 0-22-2-28-36z" fill="url(#beard)"/>
-          <path d="M136 196q2 38 22 66M204 196q-2 38-22 66M170 206v56" fill="none" stroke="#b9cbe8" stroke-width="3.500" stroke-linecap="round"/>
-        </g>
-        <g id="h-mouth"><ellipse cx="170" cy="184" rx="15" ry="10" fill="#7e1f2b"/><path d="M160 189q10 7 20 0-3 5-10 5t-10-5z" fill="#ff8a8a"/></g>
-        <path d="M170 164q-12-12-30-6-20 6-30 22 22 10 42 4 14-4 18-14 4 10 18 14 20 6 42-4-10-16-30-22-18-6-30 6z" fill="#fff" stroke="#d5e1f4" stroke-width="2"/>
-        <circle cx="130" cy="150" r="11" fill="#ff7f74" opacity=".55"/><circle cx="210" cy="150" r="11" fill="#ff7f74" opacity=".55"/>
-        <g id="h-eyes">
-          <ellipse cx="149" cy="131" rx="10" ry="11.500" fill="#fff"/><ellipse cx="191" cy="131" rx="10" ry="11.500" fill="#fff"/>
-          <g id="h-pupils"><circle cx="149" cy="132" r="6" fill="#2b5fa8"/><circle cx="191" cy="132" r="6" fill="#2b5fa8"/><circle cx="149" cy="132" r="3" fill="#10203c"/><circle cx="191" cy="132" r="3" fill="#10203c"/><circle cx="151.500" cy="129" r="2" fill="#fff"/><circle cx="193.500" cy="129" r="2" fill="#fff"/></g>
-        </g>
-        <g id="h-smile-eyes" fill="none" stroke="#5b3426" stroke-width="4.500" stroke-linecap="round" opacity="0"><path d="M139 134q10-13 20 0M181 134q10-13 20 0"/></g>
-        <circle cx="170" cy="152" r="12.500" fill="#ff8f7c"/><circle cx="166" cy="148" r="4" fill="#fff" opacity=".6"/>
-        <g class="only-90"><path d="M124 122h40l-2 14q-2 12-17 12t-19-12zM176 122h40l-2 14q-4 12-19 12t-17-12z" fill="#15151f"/><path d="M118 122h104" stroke="#15151f" stroke-width="5"/><path d="M132 128l10 0-7 11zM184 128l10 0-7 11z" fill="#fff" opacity=".35"/></g>
-        <g id="h-brows" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"><path d="M136 115q12-9 25-2"/><path d="M204 115q-12-9-25-2"/></g>
-        <g id="h-hat">
-          <path d="M112 92Q112 30 170 26q58 4 58 66z" class="coat"/>
-          <path d="M112 92Q112 30 170 26q58 4 58 66z" fill="url(#shade)"/>
-          <g class="only-ussr">${flake(170, 58, 1.2)}${flake(136, 70, .6)}${flake(204, 70, .6)}</g>
-          <circle cx="170" cy="24" r="13" fill="#fff"/>
-          <rect x="102" y="82" width="136" height="27" rx="13.500" fill="#fff"/><path d="M114 102q56 8 112 0" stroke="#d5e1f4" stroke-width="4" fill="none" stroke-linecap="round"/>
-        </g>
-      </g>
-      <g class="only-90"><path d="M124 214q4 78 46 84 42-6 46-84" fill="none" stroke="#c98f14" stroke-width="9"/><path d="M124 214q4 78 46 84 42-6 46-84" fill="none" stroke="#ffd34d" stroke-width="7" stroke-dasharray="9 4"/><path d="M170 292l6 12 14 1-11 9 4 14-13-8-13 8 4-14-11-9 14-1z" fill="#ffd34d" stroke="#c98f14" stroke-width="2"/></g>
+    <ellipse cx="160" cy="427" rx="150" ry="11" fill="#0a1230" opacity=".32"/>
+    ${sack}
+
+    <g class="only-ussr">
+      ${[0, 1].map((k) => { const b = '<path d="M114 384h46v34q0 10-10 10h-46q-15 0-13-13 2-11 23-16z" fill="#8d93a8"/><path d="M92 420q30 6 68 0v-2 6q0 4-8 4h-50q-9 0-10-8z" fill="#5f6579"/><path d="M116 410q14 4 28 1" stroke="#a9afc2" stroke-width="3" fill="none" stroke-linecap="round"/>'; return k ? mirror(b) : b; }).join('')}
     </g>
-  </svg></div>`;
+    <g class="only-90">
+      ${[0, 1].map((k) => { const b = '<path d="M108 346h61v64h-54z" fill="#22243a"/><path d="M136 366l2 42" stroke="#0f1020" stroke-width="3"/><path d="M116 404h46v14q0 10-10 10h-48q-14 0-12-12 2-8 24-12z" fill="#fff"/><path d="M92 419h70v3q0 6-8 6h-52q-10 0-10-9z" fill="#c9d1e2"/><path d="M126 406l-9 12M138 406l-7 12" stroke="#d8343c" stroke-width="4"/>'; return k ? mirror(b) : b; }).join('')}
+    </g>
+
+    <g id="h-armR">
+      ${mirror(sleeve)}
+      <g class="only-90">${mirror(cuff)}</g>
+      ${staff}
+      ${mirror(mitten)}
+      <g class="only-90">${mirror(fist)}<path d="M296 300q8-3 9 4" fill="none" stroke="url(#gold)" stroke-width="5" stroke-linecap="round"/></g>
+    </g>
+
+    <g class="only-ussr">
+      <path d="${coatPath}" class="coat"/><path d="${coatPath}" fill="url(#shade)"/>
+      <path d="M126 320q-12 28-16 62M214 320q12 28 16 62M144 326q-4 26-4 60M196 326q4 26 4 60" fill="none" stroke="#000" stroke-opacity=".15" stroke-width="4" stroke-linecap="round"/>
+      ${flake(112, 338, 0.85)}${flake(228, 338, 0.85)}
+      <path d="M85 340q85 26 170 0M83 360q87 26 174 0" fill="none" stroke="#ffcf4d" stroke-width="2.600"/><g fill="#ffcf4d">${hem}</g>
+      ${fur(170, 206, 170, 290, 170, 384, 12, 13)}${fur(82, 378, 170, 404, 258, 378, 12, 15)}
+      <path d="M92 292q78 24 156 0l4 26q-82 24-164 0z" fill="#1c5aa3"/><path d="M92 295q78 24 156 0M89 315q81 24 162 0" fill="none" stroke="#ffcf4d" stroke-width="2.600"/>
+      <path d="M104 307l6-5 6 5-6 5zM124 311l6-5 6 5-6 5zM204 311l6-5 6 5-6 5zM224 307l6-5 6 5-6 5z" fill="#ffcf4d"/>
+      <path d="M192 322q8 18 4 36M200 320q12 18 10 34" fill="none" stroke="#ffcf4d" stroke-width="3"/><path d="M191 356h10l2 16h-14zM205 352h10l2 16h-14z" fill="url(#gold)"/>
+      <rect x="150" y="294" width="40" height="34" rx="7" fill="url(#gold)" stroke="#a86a08" stroke-width="2"/><rect x="156" y="300" width="28" height="22" rx="4" fill="#1c5aa3"/>${flake(170, 311, 0.72)}
+    </g>
+    <g class="only-90">
+      <path d="${jacketPath}" class="coat"/><path d="${jacketPath}" fill="url(#shade)"/>
+      <path d="M128 190h84L170 322z" fill="#16161f"/><path d="M150 268q20 10 40 0M156 284q14 7 28 0" fill="none" stroke="#33333f" stroke-width="2.500"/>
+      ${[0, 1].map((k) => { const b = '<path d="M132 190 104 216l12 42 15-3-7 14 46 55-34-88z" fill="#8c0c3c"/><path d="M104 216l12 42 15-3-7 14 46 55" fill="none" stroke="#5e0628" stroke-width="2.500" stroke-linejoin="round"/><path d="M96 332h40v9q-20 5-41 1z" fill="#8c0c3c"/><path d="M96 332h40" stroke="#5e0628" stroke-width="2.500"/>'; return k ? mirror(b) : b; }).join('')}
+      <path d="M170 322v50" stroke="#5e0628" stroke-width="3"/>
+      <circle cx="179" cy="336" r="6" fill="url(#gold)" stroke="#a86a08" stroke-width="1.500"/><circle cx="179" cy="357" r="6" fill="url(#gold)" stroke="#a86a08" stroke-width="1.500"/>
+    </g>
+
+    <g id="h-armL">
+      ${sleeve}
+      <g class="only-90">${cuff}</g>
+      ${mitten}
+      <g class="only-90">${fist}<path d="M35 303q5-7 10-1" fill="none" stroke="url(#gold)" stroke-width="5" stroke-linecap="round"/><path d="M54 270 80 296" stroke="#b77a10" stroke-width="8"/><path d="M54 270 80 296" stroke="#ffd34d" stroke-width="6" stroke-dasharray="3 1.500"/><circle cx="67" cy="283" r="9" fill="url(#gold)" stroke="#a86a08" stroke-width="1.500"/><circle cx="67" cy="283" r="5.500" fill="#fff"/><path d="M67 283v-4M67 283h3" stroke="#222" stroke-width="1.400"/></g>
+    </g>
+
+    <g class="only-90">${chain()}
+      <circle cx="170" cy="299" r="17" fill="url(#gold)" stroke="#a86a08" stroke-width="2"/><circle cx="170" cy="299" r="12.500" fill="none" stroke="#a86a08" stroke-width="1.200"/>${flake(170, 299, 0.8, '#8f5706')}<path d="M159 290q4-6 10-7" stroke="#fff" stroke-width="2.500" stroke-linecap="round" fill="none"/>
+    </g>
+
+    <g id="h-head">
+      <path d="M114 104q-18 48-2 92h116q16-44-2-92z" fill="#d5e1f4"/>
+      <ellipse cx="170" cy="136" rx="54" ry="50" fill="url(#skin)"/>
+      <path d="M122 132l-7-3M122 138l-8 1M218 132l7-3M218 138l8 1" stroke="#d58c69" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="131" cy="153" r="17" fill="url(#blush)"/><circle cx="209" cy="153" r="17" fill="url(#blush)"/>
+      <g id="h-beard">
+        <g class="only-ussr">
+          <path d="M110 122C96 152 98 180 105 198 100 210 107 224 116 230 114 243 124 256 135 260 138 271 153 283 170 293 187 283 202 271 206 260 217 256 227 243 225 230 234 224 241 210 236 198 243 180 245 152 231 122 226 150 212 162 200 164 180 156 160 156 140 164 128 162 116 150 110 122Z" fill="#b9cbe8"/>
+          <path d="M112 122C100 150 102 176 108 196 104 206 110 220 118 226 116 238 126 250 136 254 138 266 153 277 170 287 187 277 202 266 204 254 214 250 224 238 222 226 230 220 236 206 232 196 238 176 240 150 228 122 224 146 212 160 200 162 180 154 160 154 140 162 128 160 116 146 112 122Z" fill="url(#beard)"/>
+          ${strands('M118 172Q116 200 130 222M130 184Q130 214 146 242M146 198Q146 230 161 260M170 206Q166 240 170 274M194 198Q194 230 179 260M210 184Q210 214 194 242M222 172Q224 200 210 222')}
+          ${strands('M124 180Q124 206 138 230M138 194Q140 224 154 252M158 206Q157 236 166 262M182 206Q183 236 174 262M202 194Q200 224 186 252M216 180Q216 206 202 230', '#fff', 3)}
+          ${strands('M136 254q8 2 10-6M204 254q-8 2-10-6M118 226q8 2 10-6M222 226q-8 2-10-6', '#a3b8dd')}
+        </g>
+        <g class="only-90">
+          <path d="M110 122C96 152 98 178 106 194 103 208 110 220 121 223 125 237 137 244 147 243 154 253 163 257 170 258 177 257 186 253 193 243 203 244 215 237 219 223 230 220 237 208 234 194 242 178 244 152 230 122 226 150 212 162 200 164 180 156 160 156 140 164 128 162 116 150 110 122Z" fill="#b9cbe8"/>
+          <path d="M112 122C100 150 102 174 109 191 107 204 113 215 123 218 127 231 138 238 149 237 156 247 164 250 170 251 176 250 184 247 191 237 202 238 213 231 217 218 227 215 233 204 231 191 238 174 240 150 228 122 224 146 212 160 200 162 180 154 160 154 140 162 128 160 116 146 112 122Z" fill="url(#beard)"/>
+          ${strands('M118 172Q117 192 128 208M130 184Q131 206 144 224M147 198Q148 218 158 236M170 206V240M193 198Q192 218 182 236M210 184Q209 206 196 224M222 172Q223 192 212 208')}
+          ${strands('M124 180Q125 200 136 216M139 194Q141 212 152 230M159 206Q159 222 164 236M181 206Q181 222 176 236M201 194Q199 212 188 230M216 180Q215 200 204 216', '#fff', 3)}
+        </g>
+      </g>
+      <g id="h-mouth"><ellipse cx="170" cy="186" rx="15" ry="11" fill="#6d1723"/><path d="M158 180q12-5 24 0l-1 4q-11-3-22 0z" fill="#fff"/><path class="only-90" d="M173 178.500h6v6.500h-6z" fill="#ffcf3d"/><path d="M160 192q10 7 20 0-3 5-10 5t-10-5z" fill="#ff8a8a"/></g>
+      <path d="M170 167C160 152 142 154 130 164 120 172 108 172 101 162 102 183 124 194 144 190 158 188 167 180 170 172 173 180 182 188 196 190 216 194 238 183 239 162 232 172 220 172 210 164 198 154 180 152 170 167Z" fill="#fff" stroke="#b9cbe8" stroke-width="2" stroke-linejoin="round"/>
+      ${strands('M162 170Q148 164 134 172M158 178Q142 178 126 178M178 170Q192 164 206 172M182 178Q198 178 214 178', '#c3d3ec', 2.2)}
+      <g id="h-eyes">
+        <ellipse cx="149" cy="133" rx="11" ry="12" fill="#fff"/><ellipse cx="191" cy="133" rx="11" ry="12" fill="#fff"/>
+        <g id="h-pupils"><circle cx="149" cy="134" r="7" fill="url(#iris)"/><circle cx="191" cy="134" r="7" fill="url(#iris)"/><circle cx="149" cy="134" r="3.400" fill="#0d1a33"/><circle cx="191" cy="134" r="3.400" fill="#0d1a33"/><circle cx="151.500" cy="131" r="2.200" fill="#fff"/><circle cx="193.500" cy="131" r="2.200" fill="#fff"/></g>
+        <path d="M137 130q12-14 24 0M179 130q12-14 24 0" fill="none" stroke="#a8603f" stroke-width="3" stroke-linecap="round"/>
+        <path d="M141 147q8 4 16 0M183 147q8 4 16 0" fill="none" stroke="#dc9470" stroke-width="2" stroke-linecap="round"/>
+      </g>
+      <g id="h-smile-eyes" fill="none" stroke="#5b3426" stroke-width="4.500" stroke-linecap="round" opacity="0"><path d="M138 136q11-14 22 0M180 136q11-14 22 0"/></g>
+      <path d="M170 142q-13 0-15 12 0 11 15 11t15-11q-2-12-15-12z" fill="url(#nose)"/><ellipse cx="165" cy="149" rx="4.500" ry="3.200" fill="#fff" opacity=".75"/>
+      <g class="only-90"><path d="M164 127q6-4 12 0" fill="none" stroke="url(#gold)" stroke-width="3.500"/>
+        <path d="M121 122q24-6 44 1 1 26-20 27-22 0-24-28zM219 122q-24-6-44 1-1 26 20 27 22 0 24-28z" fill="url(#lens)" stroke="#e9b22a" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M121 124l-9-3M219 124l9-3" stroke="#e9b22a" stroke-width="3.500" stroke-linecap="round"/><path d="M130 127l12-1-12 17zM184 127l12-1-12 17z" fill="#fff" opacity=".45"/></g>
+      <g id="h-brows"><path d="M132 121C132 108 150 103 164 112 160 115 156 115 152 116 146 115 140 117 132 121ZM208 121C208 108 190 103 176 112 180 115 184 115 188 116 194 115 200 117 208 121Z" fill="#fff" stroke="#c3d3ec" stroke-width="1.600" stroke-linejoin="round"/></g>
+      <g id="h-hat">
+        <path d="M112 88Q110 26 170 20q60 6 58 68z" class="coat"/><path d="M112 88Q110 26 170 20q60 6 58 68z" fill="url(#shade)"/>
+        <path d="M138 40q-12 16-12 36M202 40q12 16 12 36" fill="none" stroke="#000" stroke-opacity=".15" stroke-width="4" stroke-linecap="round"/>
+        <g class="only-ussr"><path d="M114 72q56 12 112 0" fill="none" stroke="#ffcf4d" stroke-width="2.600"/><g fill="#ffcf4d"><circle cx="124" cy="67" r="2.500"/><circle cx="142" cy="70" r="2.500"/><circle cx="198" cy="70" r="2.500"/><circle cx="216" cy="67" r="2.500"/></g>${flake(170, 52, 1.15)}${flake(138, 58, 0.55)}${flake(202, 58, 0.55)}</g>
+        <text class="only-90 hat-text" x="170" y="68" text-anchor="middle" fill="url(#gold)" stroke="#8f5706" stroke-width=".8">ДМ</text>
+        ${fur(108, 88, 170, 98, 232, 88, 12.5, 12)}
+        ${fur(163, 20, 170, 8, 177, 20, 9, 3)}
+        <g class="only-ussr"><circle cx="170" cy="93" r="11" fill="#1c5aa3" stroke="#ffcf4d" stroke-width="2.500"/>${flake(170, 93, 0.6)}</g>
+      </g>
+    </g>
+  </svg></span>`;
 
   const $ = (s) => art.querySelector(s);
   const el = { head: $('#h-head'), armL: $('#h-armL'), armR: $('#h-armR'), mouth: $('#h-mouth'), eyes: $('#h-eyes'), smile: $('#h-smile-eyes'), brows: $('#h-brows'), pupils: $('#h-pupils'), beard: $('#h-beard') };
@@ -76,8 +230,8 @@ window.Host = (() => {
   gsap.set(el.beard, { svgOrigin: '170 160' });
   gsap.set(el.armL, { svgOrigin: '112 214' });
   gsap.set(el.armR, { svgOrigin: '228 214' });
-  gsap.set(el.mouth, { svgOrigin: '170 178', scaleY: 0.25 });
-  gsap.set(el.eyes, { svgOrigin: '170 131' });
+  gsap.set(el.mouth, { svgOrigin: '170 180', scaleY: 0.25 });
+  gsap.set(el.eyes, { svgOrigin: '170 133' });
 
   if (!calm) {
     gsap.to(el.beard, { rotation: 1.6, duration: 2.6, yoyo: true, repeat: -1, ease: 'sine.inOut' });
@@ -171,5 +325,16 @@ window.Host = (() => {
     }, 32);
   }
 
-  return { say, mood, hush, outfit(era) { root.dataset.era = era; } };
+  /* Реплика из колоды: пока не прозвучат все, ни одна не повторится */
+  const decks = {};
+  function line(key, { era = '', name = '' } = {}) {
+    const id = key + era;
+    if (!decks[id] || !decks[id].length) {
+      const set = window.PHRASES[key];
+      decks[id] = gsap.utils.shuffle([...set.any, ...(set[era] || [])]);
+    }
+    return decks[id].pop().replaceAll('{name}', () => name);
+  }
+
+  return { say, line, mood, hush, outfit(era) { root.dataset.era = era; } };
 })();
