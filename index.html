@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Новогодняя викторина: СССР и 90-е</title>
+  <meta name="description" content="Новогодняя викторина для большой компании: 30 вопросов про СССР и 90-е, ведущий - Дед Мороз.">
+  <meta name="theme-color" content="#0b1538">
+  <meta property="og:title" content="Новогодняя викторина: СССР и 90-е">
+  <meta property="og:description" content="30 вопросов, две эпохи и Дед Мороз в малиновом пиджаке.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://yawlad.github.io/viktorina/">
+  <meta property="og:image" content="https://yawlad.github.io/viktorina/cover.jpg">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-screen="intro">
+  <div id="yard"></div>
+  <div id="room" aria-hidden="true"></div>
+  <canvas id="fx-back" aria-hidden="true"></canvas>
+  <div id="garland"></div>
+
+  <main id="stage">
+    <!-- Заставка -->
+    <section class="screen" id="screen-intro">
+      <div class="intro-box">
+        <h1 class="logo"><span class="logo-a">Новогодняя</span><span class="logo-b">викторина</span></h1>
+        <p class="intro-sub">Две эпохи, тридцать вопросов и один Дед Мороз</p>
+        <div class="intro-actions">
+          <button class="btn btn-main" id="btn-start" type="button">Начать игру</button>
+          <button class="btn btn-ghost" id="btn-resume" type="button" hidden>Продолжить игру</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Команды -->
+    <section class="screen" id="screen-setup" hidden>
+      <form class="setup-card" id="setup-form" autocomplete="off">
+        <h2>Кто сегодня играет?</h2>
+        <p class="setup-hint">От одной до шести команд. Можно вписать имена игроков.</p>
+        <ol id="team-inputs"></ol>
+        <button class="btn-add" id="btn-add-team" type="button">Добавить команду</button>
+        <fieldset class="timer-choice">
+          <legend>Время на ответ</legend>
+          <label><input type="radio" name="timer" value="30"><span>30 секунд</span></label>
+          <label><input type="radio" name="timer" value="60" checked><span>1 минута</span></label>
+          <label><input type="radio" name="timer" value="90"><span>1,5 минуты</span></label>
+          <label><input type="radio" name="timer" value="0"><span>Без таймера</span></label>
+        </fieldset>
+        <button class="btn btn-main" type="submit">К вопросам</button>
+      </form>
+    </section>
+
+    <!-- Табло -->
+    <section class="screen" id="screen-board" hidden>
+      <header class="board-head">
+        <h2 class="board-title">Новогодняя викторина</h2>
+        <button class="btn-tool" id="btn-undo" type="button">Отменить ход</button>
+        <button class="btn-tool" id="btn-finish" type="button">Подвести итоги</button>
+        <button class="btn-tool" id="btn-new" type="button">Новая игра</button>
+      </header>
+      <div class="panels" id="panels"></div>
+      <div class="board-foot"><ul id="teams" aria-label="Счёт команд"></ul></div>
+    </section>
+
+    <!-- Вопрос -->
+    <section class="screen" id="screen-question" hidden>
+      <div class="tv" id="tv">
+        <div class="tv-antenna" aria-hidden="true"></div>
+        <div class="tv-case">
+          <div class="tv-screen">
+            <div class="osd"><span id="osd-topic"></span><span id="osd-points"></span></div>
+            <div class="tv-content" id="tv-content"></div>
+            <canvas class="tv-static" id="tv-static" aria-hidden="true"></canvas>
+            <div class="tv-glass" aria-hidden="true"></div>
+          </div>
+          <div class="tv-side">
+            <button class="timer" id="timer" type="button">
+              <svg viewBox="0 0 120 120" aria-hidden="true" focusable="false"><circle class="ring-bg" cx="60" cy="60" r="52"/><circle class="ring" id="ring" cx="60" cy="60" r="52" pathLength="100"/></svg>
+              <span class="timer-num" id="timer-num">60</span>
+            </button>
+            <span class="timer-label" id="timer-label">Пуск</span>
+            <div class="tv-grill" aria-hidden="true"></div>
+            <div class="tv-brand" id="tv-brand" aria-hidden="true"></div>
+          </div>
+        </div>
+        <div class="tv-legs" aria-hidden="true"></div>
+      </div>
+      <div class="controls" id="controls"></div>
+    </section>
+
+    <!-- Финал -->
+    <section class="screen" id="screen-final" hidden>
+      <h2 class="logo logo-final"><span class="logo-b" id="final-title">Победа!</span></h2>
+      <div class="podium" id="podium"></div>
+      <ul class="final-rest" id="final-rest"></ul>
+      <div class="final-actions">
+        <button class="btn btn-main" id="btn-again" type="button">Сыграть ещё раз</button>
+        <button class="btn btn-ghost" id="btn-back-board" type="button">Вернуться к табло</button>
+      </div>
+    </section>
+  </main>
+
+  <aside id="host" data-era="ussr" aria-label="Ведущий, Дед Мороз">
+    <div id="bubble" role="status"><div id="bubble-box"><p id="bubble-text"></p></div></div>
+    <div id="host-art"></div>
+  </aside>
+
+  <canvas id="fx-front" aria-hidden="true"></canvas>
+
+  <div class="corner">
+    <button class="btn-icon" id="btn-sound" type="button" aria-label="Звук" aria-pressed="true" title="Звук (M)">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="snd-on" d="M16 8.500q3.500 3.500 0 7M18.500 6q6 6 0 12"/><path class="snd-off" d="M16.500 9l5 6M21.500 9l-5 6"/></svg>
+    </button>
+    <button class="btn-icon" id="btn-full" type="button" aria-label="На весь экран" title="На весь экран (F)">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
+    </button>
+  </div>
+
+  <dialog id="dlg-confirm" aria-labelledby="dlg-confirm-title">
+    <form method="dialog">
+      <h2 id="dlg-confirm-title"></h2>
+      <p id="dlg-confirm-text"></p>
+      <div class="dlg-actions"><button class="btn btn-ghost-dark" value="no">Отмена</button><button class="btn btn-main" value="yes" id="dlg-confirm-yes"></button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-team" aria-labelledby="dlg-team-title">
+    <form method="dialog">
+      <h2 id="dlg-team-title">Команда</h2>
+      <label class="dlg-field">Название<input id="dlg-team-name" maxlength="22" autocomplete="off"></label>
+      <div class="dlg-score"><button type="button" class="btn-round" id="dlg-minus" aria-label="Убавить 10 баллов">-10</button><output id="dlg-team-score">0</output><button type="button" class="btn-round" id="dlg-plus" aria-label="Добавить 10 баллов">+10</button></div>
+      <label class="dlg-check"><input type="checkbox" id="dlg-team-turn"> Сейчас выбирает эта команда</label>
+      <div class="dlg-actions"><button class="btn btn-ghost-dark" value="no">Отмена</button><button class="btn btn-main" value="yes">Сохранить</button></div>
+    </form>
+  </dialog>
+
+  <noscript><p style="padding:2rem;color:#fff">Для игры нужно включить JavaScript в браузере.</p></noscript>
+
+  <script src="vendor/gsap.min.js"></script>
+  <script src="js/questions.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/fx.js"></script>
+  <script src="js/scene.js"></script>
+  <script src="js/host.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
